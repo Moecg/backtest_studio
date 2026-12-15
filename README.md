@@ -66,23 +66,11 @@ python server.py --port 8766 --open
 │   ├── editor.js
 │   └── app.js
 ├── strategies/               # 策略脚本目录（.aiscript 与 .pinescript 自动识别）
-├── tests/                    # 自包含烟雾测试（不依赖本地大文件 CSV）
-│   └── test_smoke.py
 ├── data/                     # 本地下载的 K 线 CSV（已 .gitignore）
 ├── uploads/                  # 手动导入的 CSV（已 .gitignore）
 ├── 启动.bat                  # Windows 一键启动并自动打开浏览器
 ├── requirements.txt
 └── LICENSE
-```
-
----
-
-## 运行自测
-
-仓库附带无需外部数据的自包含烟雾测试（自动生成模拟行情验证 AIScript v2、Pine Script v5、UDT、绘图对象、参数写回及 HTTP 接口）：
-
-```bash
-python tests/test_smoke.py
 ```
 
 ---
