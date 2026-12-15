@@ -1,6 +1,6 @@
 # QuantLab v2 — 双引擎量化回测终端
 
-轻量级、本地优先的加密资产量化回测与策略研究工作台。仅依赖 `Python 3.10+` 与 `NumPy`（零前端构建依赖），原生兼容 **AICoin AIScript v2 (`.aiscript`)** 与 **TradingView Pine Script v5 (`.pinescript`)** 双脚本引擎。
+轻量级、本地优先的加密资产量化回测与策略研究工作台。仅依赖 `Python 3.10+` 与 `NumPy`（零前端构建依赖），兼容 **AICoin AIScript v2 (`.aiscript`)** 与 **TradingView Pine Script v5 (`.pinescript`)** 双脚本引擎。
 
 ## 核心特性
 
