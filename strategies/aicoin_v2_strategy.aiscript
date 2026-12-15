@@ -1,0 +1,32 @@
+// @version=2
+// 策略名称：自定义双均线交叉策略 (AIScript v2)
+// 适用平台：AICoin PC端自定义指标 / 自动化实盘交易
+// 运行周期：1H
+
+fastLen = 20;   // 快线 EMA 周期
+slowLen = 60;   // 慢线 EMA 周期
+
+emaFast = ema(close, fastLen);
+emaSlow = ema(close, slowLen);
+
+longOpen   = crossup(emaFast, emaSlow);
+longClose  = crossdown(emaFast, emaSlow);
+shortOpen  = longClose;
+shortClose = longOpen;
+
+p1 = plot(emaFast, title='快线 EMA', color='#26A69A', lineWidth=1.5);
+p2 = plot(emaSlow, title='慢线 EMA', color='#FF9800', lineWidth=1.5);
+fill(p1, p2, color='rgba(38, 166, 154, 0.10)', title='均线区间');
+
+plotShape(longOpen,  title='金叉开多', shape='arrowUp',   color='#00E676', refSeries=low,  placement='bottom', fill=true);
+plotShape(shortOpen, title='死叉开空', shape='arrowDown', color='#FF1744', refSeries=high, placement='top',    fill=true);
+plotText(longOpen,   title='开多标签', text='开多', refSeries=low,  bgColor='#00C853', color='white', fontSize=11, placement='bottom');
+plotText(shortOpen,  title='开空标签', text='开空', refSeries=high, bgColor='#D50000', color='white', fontSize=11, placement='top');
+
+alertcondition(longOpen,  title='双均线金叉开多', direction='buy');
+alertcondition(shortOpen, title='双均线死叉开空', direction='sell');
+
+exitLongPercent(longClose,   id='平多', price='market', percent=100);
+exitShortPercent(shortClose, id='平空', price='market', percent=100);
+enterLongPercent(longOpen,   id='开多', price='market', percent=100);
+enterShortPercent(shortOpen, id='开空', price='market', percent=100);
