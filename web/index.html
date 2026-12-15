@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuantLab · 量化数据回测系统</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Toolbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-icon">Q</div>
+          <span>QuantLab 回测终端</span>
+        </div>
+
+        <select id="datasetSelect" class="toolbar-select dataset-select" title="选择历史K线数据集"></select>
+
+        <div class="toolbar-group" id="tfQuickGroup" title="快速切换当前币种的已下载K线周期">
+          <button class="pill-btn" data-tf="1m">1m</button>
+          <button class="pill-btn" data-tf="5m">5m</button>
+          <button class="pill-btn" data-tf="15m">15m</button>
+          <button class="pill-btn" data-tf="1h">1h</button>
+          <button class="pill-btn" data-tf="4h">4h</button>
+          <button class="pill-btn" data-tf="1d">1d</button>
+          <button class="pill-btn" data-tf="1w">1w</button>
+        </div>
+
+        <div class="toolbar-group" id="quickRangeGroup" title="快速选择回测时间区间">
+          <button class="pill-btn" data-days="30">30天</button>
+          <button class="pill-btn" data-days="90">90天</button>
+          <button class="pill-btn" data-days="180">半年</button>
+          <button class="pill-btn" data-days="365">1年</button>
+          <button class="pill-btn" data-days="1095">3年</button>
+          <button class="pill-btn active" data-days="0">全部</button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div id="statusBadge" class="status-badge">
+          <div id="statusProgressFill" class="status-progress-fill"></div>
+          <span id="statusBadgeText" class="status-badge-text">就绪</span>
+        </div>
+        <button id="btnBinanceDl" class="icon-btn" title="下载全量历史K线数据">⬇ K线下载</button>
+        <button id="btnOpenOptimize" class="icon-btn" title="打开参数网格优化页面">🔬 网格优化</button>
+        <button id="btnOpenSettings" class="icon-btn" title="打开系统设置（主题、降采样、时区等）">⚙ 设置</button>
+        <button id="btnRun" class="run-btn" title="运行 AIScript v2 回测 (Ctrl + Enter)">
+          <span>▶</span>
+          <span>运行回测</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left: Chart + Bottom Analytics -->
+      <section class="left-column" id="leftColumn">
+        <div class="chart-section" id="chartSection">
+          <div class="chart-subbar">
+            <div class="chart-subbar-group">
+              <button class="mini-toggle active" id="toggleVolume" title="显示/隐藏成交量副图">成交量</button>
+              <button class="mini-toggle active" id="toggleIndicatorPanes" title="显示/隐藏副图指标 (MACD/RSI/KDJ等)">副图</button>
+              <button class="mini-toggle active" id="toggleEquity" title="显示/隐藏资金与回撤曲线">资金</button>
+              <button class="mini-toggle" id="btnCollapseSubPanes" title="一键折叠或展开K线下方全部副图">折叠</button>
+              <button class="mini-toggle" id="btnHideAllSubPanes" title="一键隐藏或恢复全部副图，纯享大K线主图">纯K线</button>
+              <span style="width:1px;height:14px;background:var(--border);margin:0 2px;flex-shrink:0;"></span>
+              <button class="mini-toggle active" id="toggleMarkers" title="显示/隐藏 plotShape / plotText 与信号标记">标注</button>
+              <button class="mini-toggle active" id="toggleConnectors" title="显示/隐藏开仓到平仓盈亏连线">连线</button>
+              <button class="mini-toggle active" id="toggleGrid" title="显示/隐藏网格线">网格</button>
+            </div>
+            <div class="chart-subbar-group chart-subbar-right">
+              <span id="chartInfoText" class="txt-muted chart-info-text">滚轮/拖轴缩放 · 双击复位</span>
+              <button class="mini-toggle" id="btnZoomIn" title="放大 K 线">＋</button>
+              <button class="mini-toggle" id="btnZoomOut" title="缩小 K 线">－</button>
+              <button class="mini-toggle" id="btnResetZoom" title="最近K线视图并自动适配价格轴">复位</button>
+              <button class="mini-toggle" id="btnFitAll" title="查看全部区间">全览</button>
+            </div>
+          </div>
+          <div class="chart-stage" id="chartContainer"></div>
+        </div>
+
+        <div class="h-splitter" id="hSplitter"></div>
+
+        <!-- Bottom Analytics Drawer -->
+        <div class="analytics-section" id="analyticsSection">
+          <div class="panel-tabs">
+            <div class="tab-list" id="analyticsTabs">
+              <button class="tab-btn active" data-tab="overview">绩效总览</button>
+              <button class="tab-btn" data-tab="trades">
+                交易明细 <span class="tab-count" id="tradesCountBadge">0</span>
+              </button>
+              <button class="tab-btn" data-tab="alerts">
+                预警记录 <span class="tab-count" id="alertsCountBadge">0</span>
+              </button>
+              <button class="tab-btn" data-tab="monthly">逐年/月度收益</button>
+            </div>
+            <div class="chart-subbar-group" id="tradeFilterBar" style="display:none;">
+              <select id="tradeFilterSelect" class="toolbar-select" style="padding:2px 6px;font-size:11px;">
+                <option value="ALL">全部交易</option>
+                <option value="LONG">仅做多</option>
+                <option value="SHORT">仅做空</option>
+                <option value="WIN">仅盈利</option>
+                <option value="LOSS">仅亏损</option>
+              </select>
+              <span class="txt-muted" style="font-size:11px;">点击任意行定位到K线</span>
+            </div>
+          </div>
+
+          <div class="analytics-body">
+            <div id="tab-overview">
+              <div class="kpi-grid" id="kpiGrid"></div>
+            </div>
+
+            <div id="tab-trades" class="hidden">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>方向</th>
+                    <th>开仓时间</th>
+                    <th>平仓时间</th>
+                    <th>开仓价</th>
+                    <th>平仓价</th>
+                    <th>仓位</th>
+                    <th>持仓K线</th>
+                    <th>净盈亏</th>
+                    <th>收益率</th>
+                    <th>开仓指令(id)</th>
+                    <th>平仓指令(id)</th>
+                  </tr>
+                </thead>
+                <tbody id="tradesTableBody"></tbody>
+              </table>
+            </div>
+
+            <div id="tab-alerts" class="hidden">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>触发时间</th>
+                    <th>方向</th>
+                    <th>预警标题 (alertcondition)</th>
+                    <th>触发价格</th>
+                  </tr>
+                </thead>
+                <tbody id="alertsTableBody"></tbody>
+              </table>
+            </div>
+
+            <div id="tab-monthly" class="hidden">
+              <div style="display:grid; grid-template-columns: 320px 1fr; gap: 14px; align-items: start;">
+                <div>
+                  <div style="font-weight:600;margin-bottom:6px;color:var(--text-muted);font-size:12px;">年度绩效统计</div>
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>年份</th>
+                        <th>年收益率</th>
+                        <th>最大回撤</th>
+                        <th>交易数</th>
+                        <th>胜率</th>
+                      </tr>
+                    </thead>
+                    <tbody id="yearlyTableBody"></tbody>
+                  </table>
+                </div>
+                <div style="overflow-x:auto;">
+                  <div style="font-weight:600;margin-bottom:6px;color:var(--text-muted);font-size:12px;">月度收益热力图 (%)</div>
+                  <table class="data-table" id="monthlyHeatmapTable"></table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="v-splitter" id="vSplitter"></div>
+
+      <!-- Right Dock: AIScript v2 Editor, Params Config, Settings -->
+      <aside class="right-dock" id="rightDock">
+        <div class="panel-tabs">
+          <div class="tab-list" id="dockTabs">
+            <button class="tab-btn active" data-dock="script">脚本</button>
+            <button class="tab-btn" data-dock="config">参数配置</button>
+            <button class="tab-btn" data-dock="optimize">🔬 网格优化</button>
+            <button class="tab-btn" data-dock="settings">⚙ 设置</button>
+          </div>
+          <label class="checkbox-row" style="gap:5px;font-size:11px;color:var(--text-muted);" title="调整参数时自动触发回测">
+            <input type="checkbox" id="autoRunCheck" checked />
+            <span>调参即跑</span>
+          </label>
+        </div>
+
+        <!-- Tab 1: Script Editor (AIScript v2 / TradingView Pine Script v5) -->
+        <div class="dock-pane" id="dock-script">
+          <div class="script-toolbar">
+            <select id="strategySelect" class="toolbar-select" title="选择策略脚本 (.aiscript / .pinescript)"></select>
+            <button class="icon-btn" id="btnSaveStrategy" title="保存当前脚本 (Ctrl+S)">保存</button>
+            <button class="icon-btn" id="btnNewStrategy" title="新建 AIScript 或 Pine Script 策略模板">新建</button>
+            <button class="icon-btn" id="btnSaveAsStrategy" title="另存为新脚本">另存</button>
+            <button class="icon-btn" id="btnDeleteStrategy" title="删除当前策略" style="color:#f87171;">删</button>
+          </div>
+          <div class="script-desc-bar" id="strategyDescBar">支持 AICoin AIScript v2 (.aiscript) 与 TradingView Pine Script v5 (.pinescript)，自动识别语言与提取参数</div>
+          <div class="editor-wrapper" id="editorHost"></div>
+          <div class="editor-footer">
+            <span id="editorCursorInfo">行 1, 列 1</span>
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <span id="scriptLangBadge" class="lang-badge lang-ai">AIScript v2 · .aiscript</span>
+              <span>Ctrl+Enter 运行 · Ctrl+S 保存</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Tab 2: Config & Extracted AIScript Params -->
+        <div class="dock-pane hidden" id="dock-config">
+          <div class="config-scroll">
+            <div class="config-card">
+              <div class="config-card-header">
+                <span class="config-card-title">⚙ 策略参数 (自动解析脚本顶层参数)</span>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                  <button class="mini-toggle active" id="btnApplyParams" title="立即按当前参数重算指标与回测">应用参数</button>
+                  <button class="mini-toggle" id="btnSaveParamsToFile" title="将当前修改的参数直接写回并保存到原策略文件中">💾 保存到策略</button>
+                  <button class="mini-toggle" id="btnResetParams" title="恢复为当前策略文件中的默认参数">恢复默认</button>
+                </div>
+              </div>
+              <div id="dynamicParamsContainer">
+                <div class="txt-muted" style="font-size:12px;">当前脚本未检测到顶层数值参数</div>
+              </div>
+            </div>
+
+            <div class="config-card">
+              <div class="config-card-header">
+                <span class="config-card-title">📊 回测引擎与交易成本配置</span>
+              </div>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label class="form-label">初始资金 (USDT)</label>
+                  <input type="number" class="form-input" id="cfgCapital" value="10000" min="100" step="1000" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">杠杆倍数 (x)</label>
+                  <input type="number" class="form-input" id="cfgLeverage" value="1.0" min="0.1" max="50" step="0.5" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">单边手续费 (%)</label>
+                  <input type="number" class="form-input" id="cfgFee" value="0.05" min="0" max="2" step="0.01" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">单边滑点 (%)</label>
+                  <input type="number" class="form-input" id="cfgSlippage" value="0.01" min="0" max="2" step="0.01" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">资金费率 (%/8h)</label>
+                  <input type="number" class="form-input" id="cfgFunding" value="0.005" min="0" max="0.5" step="0.001" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">最大K线数 (0=不限)</label>
+                  <input type="number" class="form-input" id="cfgMaxBars" value="0" min="0" step="1000" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">开始日期 (UTC)</label>
+                  <input type="date" class="form-input" id="cfgStartDate" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">结束日期 (UTC)</label>
+                  <input type="date" class="form-input" id="cfgEndDate" />
+                </div>
+              </div>
+            </div>
+
+            <div class="config-card">
+              <div class="config-card-header">
+                <span class="config-card-title">📁 导入自定义 CSV 行情数据</span>
+              </div>
+              <div class="upload-zone" id="uploadZone">
+                点击选择或拖拽 CSV 文件至此处<br />
+                <span style="font-size:11px;color:var(--text-dim);">需包含 timestamp/datetime, open, high, low, close, volume 列</span>
+                <input type="file" id="csvFileInput" accept=".csv" class="hidden" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Parameter Grid Optimization Sub-page -->
+        <div class="dock-pane hidden" id="dock-optimize">
+          <div class="config-scroll">
+            <!-- 1. Grid Param Ranges -->
+            <div class="config-card">
+              <div class="config-card-header">
+                <span class="config-card-title">🔬 参数网格范围选择</span>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span id="optComboBadge" class="status-badge">0 组</span>
+                  <button class="mini-toggle" id="btnOptExpand" title="展开/还原宽屏以查看热力图与完整榜单">⛶ 宽屏</button>
+                </div>
+              </div>
+              <div class="txt-muted" style="font-size:11px;margin-bottom:8px;">
+                勾选 1~3 个参数并设置「起 / 止 / 步长」（默认已按当前参数预填合理范围，上限 1,000 组）。
+              </div>
+              <div id="optParamsList" class="opt-params-list"></div>
+            </div>
+
+            <!-- 2. Objective & Constraints -->
+            <div class="config-card">
+              <div class="config-card-header">
+                <span class="config-card-title">🎯 优化目标、样本外防过拟合与并行配置</span>
+              </div>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label class="form-label">排序优化目标</label>
+                  <select class="form-input" id="optObjective" style="font-family:var(--font-sans);">
+                    <option value="score" selected>综合稳健评分 (推荐)</option>
+                    <option value="calmar">卡玛比率 (收益/回撤)</option>
+                    <option value="sharpe">夏普比率 (Sharpe)</option>
+                    <option value="total_return_pct">累计收益率 (%)</option>
+                    <option value="oos_return_pct">样本外收益 (OOS %)</option>
+                    <option value="profit_factor">获利因子 (PF)</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label class="form-label">样本外 OOS 验证切分</label>
+                  <select class="form-input" id="optOosRatio" style="font-family:var(--font-sans);">
+                    <option value="0">不切分 (全量)</option>
+                    <option value="0.2">后 20% 作样本外</option>
+                    <option value="0.3" selected>后 30% 作样本外 (推荐)</option>
+                    <option value="0.4">后 40% 作样本外</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label class="form-label">最少交易笔数过滤</label>
+                  <input type="number" class="form-input" id="optMinTrades" value="5" min="0" step="1" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label">最大回撤上限 (%, 0=不限)</label>
+                  <input type="number" class="form-input" id="optMaxDdLimit" value="0" min="0" max="100" step="5" />
+                </div>
+                <div class="form-field full">
+                  <label class="form-label">多核并行进程数</label>
+                  <select class="form-input" id="optWorkers" style="font-family:var(--font-sans);">
+                    <option value="0" selected>自动分配 CPU 核心 (推荐)</option>
+                    <option value="1">单进程 (低内存)</option>
+                    <option value="4">4 核并行</option>
+                    <option value="8">8 核并行</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="display:flex;align-items:center;gap:8px;margin-top:12px;">
+                <button class="run-btn" id="btnStartOptimize" style="flex:1;justify-content:center;">▶ 开始多核网格优化</button>
+                <button class="icon-btn hidden" id="btnCancelOptimize" style="color:var(--dn);border-color:var(--dn);">⏹ 停止</button>
+              </div>
+
+              <!-- Live Progress Bar -->
+              <div id="optProgressBox" class="opt-progress-box hidden">
+                <div class="dl-prog-top">
+                  <span id="optProgressText">正在初始化多核并行池...</span>
+                  <span id="optProgressPct" style="font-family:var(--font-mono);color:var(--accent);font-weight:700;">0%</span>
+                </div>
+                <div class="dl-prog-bar-track">
+                  <div class="dl-prog-bar-fill" id="optProgressFill" style="width:0%"></div>
+                </div>
+                <div id="optBestLive" style="font-size:11px;color:var(--text-muted);margin-top:5px;"></div>
+              </div>
+            </div>
+
+            <!-- 3. 2D Parameter Plateau Heatmap -->
+            <div class="config-card hidden" id="optHeatmapCard">
+              <div class="config-card-header">
+                <span class="config-card-title">🗺 2D 参数高原热力图</span>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                  <select id="optHeatX" class="toolbar-select" style="padding:2px 5px;font-size:11px;" title="横轴参数"></select>
+                  <select id="optHeatY" class="toolbar-select" style="padding:2px 5px;font-size:11px;" title="纵轴参数"></select>
+                  <select id="optHeatMetric" class="toolbar-select" style="padding:2px 5px;font-size:11px;" title="着色指标">
+                    <option value="total_return_pct">全量收益%</option>
+                    <option value="oos_return_pct">样本外OOS%</option>
+                    <option value="sharpe">夏普比率</option>
+                    <option value="calmar">卡玛比率</option>
+                    <option value="max_dd_pct">最大回撤%</option>
+                  </select>
+                </div>
+              </div>
+              <div class="txt-muted" style="font-size:11px;margin-bottom:6px;">
+                点击任意色块即可将该组参数实时预览到左侧 K 线图（寻找大片绿色稳健高原，避开孤立尖峰）。
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="data-table opt-heatmap-table" id="optHeatmapTable"></table>
+              </div>
+            </div>
+
+            <!-- 4. Ranked Optimization Results -->
+            <div class="config-card hidden" id="optResultsCard">
+              <div class="config-card-header">
+                <span class="config-card-title" id="optResultsTitle">🏆 参数优化排行榜</span>
+                <button class="mini-toggle" id="btnExportOptCsv" title="导出全部网格优化结果为 CSV">⬇ 导出 CSV</button>
+              </div>
+              <div id="optResultsNotice" class="txt-muted hidden" style="font-size:11px;margin-bottom:6px;color:var(--warn);"></div>
+              <div style="overflow-x:auto;max-height:380px;overflow-y:auto;">
+                <table class="data-table" id="optResultsTable">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>参数组合</th>
+                      <th>全量%</th>
+                      <th class="opt-oos-col">IS%</th>
+                      <th class="opt-oos-col">OOS%</th>
+                      <th>回撤%</th>
+                      <th>夏普</th>
+                      <th>卡玛</th>
+                      <th>胜率</th>
+                      <th>笔数</th>
+                      <th>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="optResultsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: System Settings Sub-page -->
+        <div class="dock-pane hidden" id="dock-settings">
+          <div class="config-scroll">
+            <div class="config-card">
+              <div class="config-card-header">
+                <span class="config-card-title">🎨 外观与显示</span>
+                <button class="mini-toggle" id="btnResetSettings">恢复默认设置</button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-title">界面主题模式</div>
+                  <div class="setting-desc">切换全局与 K 线图表的暗色 / 亮色配色方案</div>
+                </div>
+                <div class="segmented-ctrl" id="setThemeGroup">
+                  <button class="seg-btn active" data-val="dark">🌙 暗色</button>
+                  <button class="seg-btn" data-val="light">☀ 亮色</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-title">涨跌配色习惯</div>
+                  <div class="setting-desc">影响 K 线、成交量与盈亏数字配色</div>
+                </div>
+                <div class="segmented-ctrl" id="setColorSchemeGroup">
+                  <button class="seg-btn active" data-val="intl">绿涨红跌</button>
+                  <button class="seg-btn" data-val="cn">红涨绿跌</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-title">时间显示时区</div>
+                  <div class="setting-desc">控制 K 线横轴、十字光标及明细表时间</div>
+                </div>
+                <select class="form-input setting-select" id="setTimezone">
+                  <option value="0">UTC+0 (交易所标准)</option>
+                  <option value="8">UTC+8 (北京时间)</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-title">代码编辑器字号</div>
+                  <div class="setting-desc">调整 AIScript 编辑器的字体大小</div>
+                </div>
+                <select class="form-input setting-select" id="setEditorFontSize">
+                  <option value="11.5">小 (11.5px)</option>
+                  <option value="12.5" selected>标准 (12.5px)</option>
+                  <option value="14">大 (14px)</option>
+                  <option value="15.5">超大 (15.5px)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="config-card">
+              <div class="config-card-header">
+                <span class="config-card-title">⚡ 图表采样与性能优化</span>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-title">大视图自动降低采样率 (LOD 聚合)</div>
+                  <div class="setting-desc">开启后多 K 线全览时按像素列无损聚合 OHLC 与指标；关闭则逐根全量绘制</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="setEnableDownsampling" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div class="setting-row" id="downsampleThresholdRow">
+                <div class="setting-info">
+                  <div class="setting-title">降采样触发密度 (K线/像素)</div>
+                  <div class="setting-desc">每像素超过该 K 线数时启用降采样</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;min-width:140px;">
+                  <input type="range" class="param-range" id="setDownsampleThreshold" min="1.0" max="5.0" step="0.5" value="1.5" />
+                  <span class="param-val-badge" id="setDownsampleThresholdVal" style="min-width:28px;text-align:right;">1.5</span>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-title">缩小时抽稀密集买卖信号</div>
+                  <div class="setting-desc">全览多年数据时合并重叠箭头，防止遮挡 K 线</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="setThinMarkers" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-title">图表最大承载 K 线数</div>
+                  <div class="setting-desc">超出部分仍精确参与绩效计算，图表展示最近 N 根</div>
+                </div>
+                <select class="form-input setting-select" id="setMaxChartBars">
+                  <option value="20000">20,000 根 (极速)</option>
+                  <option value="60000" selected>60,000 根 (推荐)</option>
+                  <option value="120000">120,000 根 (长周期)</option>
+                  <option value="250000">250,000 根 (高内存)</option>
+                  <option value="0">无限制 (全量渲染)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="config-card">
+              <div class="config-card-header">
+                <span class="config-card-title">🧭 图表与交互偏好</span>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-title">K 线主图下方独立时间横轴</div>
+                  <div class="setting-desc">开启副图时，也在 K 线窗口正下方显示时间刻度条</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="setShowKlineTimeAxis" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-title">1m 超大数据自动默认展示近 90 天</div>
+                  <div class="setting-desc">当选「全部」并切入 380 万根 1m 时自动截取近 90 天避免等待</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="setAutoSlice1m" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-title">滚轮缩放灵敏度</div>
+                  <div class="setting-desc">控制鼠标滚轮缩放 K 线时的步进幅度</div>
+                </div>
+                <select class="form-input setting-select" id="setZoomSensitivity">
+                  <option value="0.7">柔和</option>
+                  <option value="1.0" selected>标准</option>
+                  <option value="1.5">快速</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-title">调参后自动重新回测</div>
+                  <div class="setting-desc">修改参数滑块或配置后自动重跑</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="setAutoRunMirror" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- K-Line Full-History Downloader Modal -->
+  <div class="modal-backdrop hidden" id="binanceModal">
+    <div class="modal-card" style="width:min(620px, 92vw);">
+      <div class="modal-header">
+        <span>⬇ K 线历史数据下载器</span>
+        <button class="icon-btn" id="btnCloseBinanceModal">关闭</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-top:0;color:var(--text-muted);font-size:12px;">
+          自动拉取币安上线至今的全量历史 K 线并生成高速 <code>.npz</code> 缓存，支持增量更新。
+        </p>
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div class="form-field">
+            <label class="form-label">交易对 Symbol</label>
+            <input type="text" id="dlSymbolInput" class="form-input" value="BTCUSDT" />
+          </div>
+          <div class="form-field">
+            <label class="form-label">市场类型</label>
+            <select id="dlMarketSelect" class="form-input">
+              <option value="um">U本位永续合约 (Futures UM)</option>
+              <option value="spot">现货市场 (Spot)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;">
+          <span class="txt-muted" style="font-size:11.5px;align-self:center;">常用币种：</span>
+          <button class="mini-toggle dl-sym-preset" data-sym="BTCUSDT">BTCUSDT</button>
+          <button class="mini-toggle dl-sym-preset" data-sym="ETHUSDT">ETHUSDT</button>
+          <button class="mini-toggle dl-sym-preset" data-sym="SOLUSDT">SOLUSDT</button>
+          <button class="mini-toggle dl-sym-preset" data-sym="BNBUSDT">BNBUSDT</button>
+        </div>
+        <div style="margin-bottom:12px;">
+          <div class="form-label" style="margin-bottom:6px;">选择下载周期（全量历史）</div>
+          <div class="dl-interval-grid" id="dlIntervalsBox">
+            <label class="dl-iv-chip"><input type="checkbox" value="1m" checked /> 1m</label>
+            <label class="dl-iv-chip"><input type="checkbox" value="5m" checked /> 5m</label>
+            <label class="dl-iv-chip"><input type="checkbox" value="15m" checked /> 15m</label>
+            <label class="dl-iv-chip"><input type="checkbox" value="1h" checked /> 1h</label>
+            <label class="dl-iv-chip"><input type="checkbox" value="4h" checked /> 4h</label>
+            <label class="dl-iv-chip"><input type="checkbox" value="1d" checked /> 1d</label>
+            <label class="dl-iv-chip"><input type="checkbox" value="1w" checked /> 1w</label>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <label class="checkbox-row" style="gap:6px;font-size:12px;color:var(--text-muted);">
+            <input type="checkbox" id="dlForceFull" />
+            <span>强制全量重下（默认增量补齐至最新）</span>
+          </label>
+          <button id="btnStartBinanceDl" class="run-btn">开始下载全量数据</button>
+        </div>
+        <div id="dlProgressList" class="dl-progress-list hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Strategy Modal (AIScript v2 vs TradingView Pine Script v5) -->
+  <div class="modal-backdrop hidden" id="newStrategyModal">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <span class="modal-title">📄 新建策略脚本</span>
+        <button class="icon-btn" id="btnCloseNewStrategyModal">✕ 关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-field" style="margin-bottom:12px;">
+          <label class="form-label">选择脚本语言与文件格式</label>
+          <div class="seg-group" id="newStrategyLangGroup" style="width:100%;">
+            <button class="seg-btn active" data-lang="pinescript" style="flex:1;">🌲 Pine Script v5 (.pinescript)</button>
+            <button class="seg-btn" data-lang="aiscript" style="flex:1;">⚡ AIScript v2 (.aiscript)</button>
+          </div>
+        </div>
+        <div class="form-field" style="margin-bottom:14px;">
+          <label class="form-label">策略文件名 ID（无需填后缀）</label>
+          <input type="text" id="newStrategyNameInput" class="form-input" value="my_pine_v5_strategy" />
+          <div class="txt-muted" id="newStrategyExtHint" style="font-size:11px;margin-top:4px;">将保存为：strategies/my_pine_v5_strategy.pinescript</div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="icon-btn" id="btnCancelNewStrategy">取消</button>
+          <button class="run-btn" id="btnConfirmNewStrategy">创建并打开模板</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toastEl"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

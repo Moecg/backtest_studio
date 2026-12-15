@@ -1,0 +1,34 @@
+# Python bytecode & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Binary K-line caches & downloaded market data (use built-in K-line downloader after cloning)
+.cache/
+data/*
+!data/.gitkeep
+uploads/*
+!uploads/.gitkeep
+
+# Local personal backup archives & scratch backups
+backup/
+strategies/backup/
+*.zip
+*.7z
+*.rar
+
+# Logs & local environment secrets
+*.log
+.env
+.env.*
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
